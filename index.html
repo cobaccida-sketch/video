@@ -61,7 +61,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-off
 @media(max-width:680px){form{flex-direction:column}.list button{grid-template-columns:104px minmax(0,1fr);gap:14px}.list b{font-size:16px}}
 </style></head><body>
 <div id="home"><header><div class="in"><h1>영상 분석기</h1>
-<p class="lead">유튜브 주소를 넣으면 내용을 정리하고, 중요한 주장이 맞는지 찾아봅니다.</p>
+<p class="lead">유튜브 주소를 넣으면 내용을 정리하고, 중요한 주장을 짚어 봅니다.</p>
 <form id="login" hidden><input id="code" autocomplete="off" aria-label="접속 코드" placeholder="접속 코드"><button>들어가기</button></form>
 <form id="ask" hidden><input id="url" inputmode="url" autocomplete="off" aria-label="유튜브 주소" placeholder="유튜브 주소 붙여넣기"><button>분석하기</button></form>
 <p class="msg" id="msg" role="status"></p></div></header>
@@ -142,7 +142,7 @@ function report(v) {
     (p.facts || []).map(f => `<div><dt>${e(f.k)}</dt><dd>${lines(f.v, seek(f.t))}</dd></div>`).join('')}</dl></article>`).join('')}</div></details>` : ''));
   }
   b += r.sections.map(s => sec(s.title, items(s.items))).join('');
-  if (r.checks.length) b += sec('영상 속 주장, 맞는 말일까', '<div class="checks">' + r.checks.map(c => `<div><h3>${lines(c.claim, seek(c.t))}</h3><span class="v ${tone(c.verdict)}">${e(c.verdict)}</span><p>${lines(c.text)}</p>${
+  if (r.checks.length) b += sec('영상 속 주장, 맞는 말일까', (r.searched ? '' : '<p class="sum">AI가 아는 지식으로 본 판단입니다. 검색으로 확인한 것은 아닙니다.</p>') + '<div class="checks">' + r.checks.map(c => `<div><h3>${lines(c.claim, seek(c.t))}</h3><span class="v ${tone(c.verdict)}">${e(c.verdict)}</span><p>${lines(c.text)}</p>${
     /^https:\/\//.test(c.url || '') ? `<a class="src" href="${e(c.url)}">${e(c.source)} 보기</a>` : ''}</div>`).join('') + '</div>');
   const src = c => /^https:\/\//.test(c.url || '') ? `<a class="src" href="${e(c.url)}">${e(c.source)} 보기</a>` : '';
   const ties = r.ties || [];
