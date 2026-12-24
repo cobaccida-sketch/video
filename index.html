@@ -64,8 +64,10 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-off
 .fold>summary::-webkit-details-marker{display:none}.fold>summary small{font-size:14px;font-weight:400;color:var(--mut)}
 .fold>summary::after{content:"+";margin-left:auto;color:var(--ac);font-size:22px;line-height:1}.fold[open]>summary::after{content:"\2212"}
 .fold>summary:focus-visible{outline:2px solid var(--ac);outline-offset:3px}.fold .rows{padding-bottom:12px}.sum{margin-bottom:18px}.warn+.fold{margin-top:14px}.checks+.fold{margin-top:24px}.plain{margin:0;padding:0 0 14px 1.2em}.plain li{margin-bottom:10px}
-.send{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:24px}.send button{border:1px solid var(--ac);border-radius:10px;padding:10px 20px}.send span{font-size:15px;color:var(--mut)}
-</style></head><body>
+.bar{position:sticky;top:0;z-index:2;background:var(--top);border-bottom:1px solid var(--line);padding:8px max(5vw,20px)}.bar .in{display:flex;gap:8px}.bar button{padding:9px 14px;white-space:nowrap}.bar #back{margin-right:auto;padding-left:0}.bar #share,.bar #copy{border-radius:10px;border:1px solid var(--ac)}.bar #share{background:light-dark(#1f6b63,#86c9bd);color:light-dark(#fff,#122220)}.bar+header{padding-top:24px}
+#toast{position:fixed;z-index:9;inset:0;margin:auto;width:max-content;height:max-content;max-width:min(86vw,420px);padding:22px 28px;border-radius:16px;background:light-dark(#1f6b63,#86c9bd);color:light-dark(#fff,#122220);font-size:19px;font-weight:700;line-height:1.5;text-align:center;box-shadow:0 0 0 100vmax rgb(0 0 0/.28);pointer-events:none}#toast[hidden]{display:none}
+#toast.wait::before{content:"";display:block;width:34px;height:34px;margin:0 auto 14px;border:4px solid;border-right-color:transparent;border-radius:50%;animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){#toast.wait::before{animation-duration:4s}}
+</style></head><body><div id="toast" role="status" hidden></div>
 <div id="home"><header><div class="in"><h1>영상 분석기</h1>
 <p class="lead">유튜브 주소를 넣으면 내용을 정리하고, 중요한 주장을 짚어 봅니다.</p>
 <form id="login" hidden><input id="code" autocomplete="off" aria-label="접속 코드" placeholder="접속 코드"><button>들어가기</button></form>
@@ -87,6 +89,8 @@ const call = async (action, arg) => {
   return r.data;
 };
 const say = t => $('msg').textContent = t || '';
+// 화면 가운데에 크게 띄우는 안내. 기다리는 동안은 계속, 결과는 잠깐 보인다
+let hide; const toast = (t, wait) => { clearTimeout(hide); const x = $('toast'); x.textContent = t; x.className = wait ? 'wait' : ''; x.hidden = !t; if (t && !wait) hide = setTimeout(() => { x.hidden = true; }, 3500); };
 const done = r => r.status === '완료' || r.status === '실패';
 
 /* 목록 */
@@ -101,25 +105,25 @@ function watch() { clearTimeout(timer); if (rows.some(r => !done(r))) timer = se
 async function tick() {
   for (const r of rows.filter(r => !done(r))) try {
     const n = await call('poll', r.id); put(n);
-    if (n.status === '완료') say('보고서가 다 됐습니다. 목록에서 눌러 보세요.');
-    if (n.status === '실패') say(n.note);
+    if (n.status === '완료') { say('보고서가 다 됐습니다. 목록에서 눌러 보세요.'); toast('보고서가 다 됐습니다'); }
+    if (n.status === '실패') { say(n.note); toast(n.note); }
   } catch (_) {}
   watch();
 }
 async function enter() {
-  say('불러오는 중입니다.');
-  try { rows = await call('list'); save(code); $('login').hidden = true; $('ask').hidden = false; say(''); draw(); watch(); }
-  catch (err) { $('login').hidden = false; $('ask').hidden = true; say(code ? err.message : ''); }
+  toast('불러오는 중입니다', true);
+  try { rows = await call('list'); save(code); $('login').hidden = true; $('ask').hidden = false; say(''); draw(); watch(); toast(''); }
+  catch (err) { toast(''); $('login').hidden = false; $('ask').hidden = true; say(code ? err.message : ''); }
 }
 $('login').onsubmit = ev => { ev.preventDefault(); code = $('code').value.trim(); if (code) enter(); };
 $('ask').onsubmit = async ev => {
   ev.preventDefault(); if (busy || !$('url').value.trim()) return;
-  busy = true; ev.submitter && (ev.submitter.disabled = true); say('영상을 확인하고 있습니다.');
+  busy = true; ev.submitter && (ev.submitter.disabled = true); say(''); toast('영상을 확인하고 있습니다', true);
   try {
     const r = await call('start', $('url').value); put(r); $('url').value = '';
-    if (r.status === '완료') { say(''); await open(r.id); } else say('분석을 시작했습니다. 보통 1~3분 걸립니다. 화면을 닫았다가 다시 와도 이어집니다.');
+    if (r.status === '완료') { say(''); await open(r.id); } else { toast('분석을 시작했습니다'); say('분석을 시작했습니다. 보통 1~3분 걸립니다. 화면을 닫았다가 다시 와도 이어집니다.'); }
     watch();
-  } catch (err) { say(err.message); }
+  } catch (err) { say(err.message); toast(err.message); }
   busy = false; ev.submitter && (ev.submitter.disabled = false);
 };
 $('list').onclick = ev => { const b = ev.target.closest('button'); if (b) open(b.dataset.id); };
@@ -162,9 +166,8 @@ function report(v) {
   const more = (r.apply ? fold(r.apply.title || '이렇게 해 보세요', r.apply.items.length, items(r.apply.items)) : '') +
     (r.unknown.length ? fold('영상에서 확인하지 못한 것', r.unknown.length, list('plain', r.unknown.map(e))) : '');
   if (more) b += sec('더 알아보기', more);
-  return `<header><div class="in"><button type="button" id="back">← 목록으로</button><p class="meta">${e(v.channel)}</p><h1>${e(r.headline)}</h1><div class="lead">${lines(r.lead)}</div>
-<a class="vid" href="https://www.youtube.com/watch?v=${e(v.id)}"><img alt="영상 썸네일" src="https://i.ytimg.com/vi/${e(v.id)}/hqdefault.jpg" style="aspect-ratio:16/9;object-fit:cover"><span>${e(v.title)}</span></a>
-<div class="send"><button type="button" id="share">공유</button><button type="button" id="copy">글 복사</button><span id="sent" role="status"></span></div></div></header>
+  return `<nav class="bar"><div class="in"><button type="button" id="back">← 목록</button><button type="button" id="share">공유</button><button type="button" id="copy">글 복사</button></div></nav><header><div class="in"><p class="meta">${e(v.channel)}</p><h1>${e(r.headline)}</h1><div class="lead">${lines(r.lead)}</div>
+<a class="vid" href="https://www.youtube.com/watch?v=${e(v.id)}"><img alt="영상 썸네일" src="https://i.ytimg.com/vi/${e(v.id)}/hqdefault.jpg" style="aspect-ratio:16/9;object-fit:cover"><span>${e(v.title)}</span></a></div></header>
 <main><div class="in">${b}</div></main><footer><div class="in"><div class="note">AI가 영상을 보고 자동으로 쓴 보고서입니다. 사람이 검수하지 않아 이름, 숫자, 사실 확인이 틀릴 수 있습니다. 건강, 돈, 법에 관한 결정은 원문과 전문가에게 확인하세요.</div></div></footer>`;
 }
 /* 보고서를 글로 바꾼다. full이면 전체(클로드에 붙이기), 아니면 짧은 요약(카톡으로 보내기) */
@@ -189,9 +192,9 @@ async function copy(text) {
   document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} t.remove(); return ok;
 }
 async function open(id) {
-  say('보고서를 여는 중입니다.');
-  try { const v = await call('get', id); $('view').innerHTML = report(v); $('home').hidden = true; $('view').hidden = false; scrollTo(0, 0); say('');
-    const put = async (full, ok) => { $('sent').textContent = await copy(plain(v, full)) ? ok : '복사하지 못했습니다.'; };
+  say(''); toast('보고서를 열고 있습니다', true);
+  try { const v = await call('get', id); $('view').innerHTML = report(v); $('home').hidden = true; $('view').hidden = false; scrollTo(0, 0); toast('');
+    const put = async (full, ok) => { toast(await copy(plain(v, full)) ? ok : '복사하지 못했습니다.'); };
     $('copy').onclick = () => put(true, '복사했습니다. 클로드나 카톡에 붙여 넣으세요.');
     $('share').onclick = async () => {
       if (!navigator.share) return put(false, '요약을 복사했습니다. 보낼 곳에 붙여 넣으세요.');
@@ -199,7 +202,7 @@ async function open(id) {
       catch (err) { if (err.name !== 'AbortError') put(false, '요약을 복사했습니다. 보낼 곳에 붙여 넣으세요.'); }
     };
     $('back').onclick = () => { $('view').hidden = true; $('home').hidden = false; scrollTo(0, 0); }; }
-  catch (err) { say(err.message); }
+  catch (err) { say(err.message); toast(err.message); }
 }
 code = code || save(); enter();
 const got = [...new URLSearchParams(location.search).values()].join(' ').match(/https?:\/\/\S*youtu\S*/);
