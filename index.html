@@ -121,7 +121,7 @@ $('ask').onsubmit = async ev => {
   busy = true; ev.submitter && (ev.submitter.disabled = true); say(''); toast('영상을 확인하고 있습니다', true);
   try {
     const r = await call('start', $('url').value); put(r); $('url').value = '';
-    if (r.status === '완료') { say(''); await open(r.id); } else { toast('분석을 시작했습니다'); say('분석을 시작했습니다. 보통 1~3분 걸립니다. 화면을 닫았다가 다시 와도 이어집니다.'); }
+    if (r.status === '완료') { say(''); await open(r.id); } else { toast('분석을 시작했습니다'); say('분석을 시작했습니다. 보통 1~2분 걸립니다. 화면을 닫았다가 다시 와도 이어집니다.'); }
     watch();
   } catch (err) { say(err.message); toast(err.message); }
   busy = false; ev.submitter && (ev.submitter.disabled = false);
