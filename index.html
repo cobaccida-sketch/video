@@ -101,18 +101,23 @@ function draw() {
   r.status === '완료' ? '' : r.status === '실패' ? `<small class="err">${e(r.note)}</small>` : `<small class="wait">${e(r.status)}…</small>`}</span></button></li>`).join('');
 }
 function put(r) { const i = rows.findIndex(x => x.id === r.id); i < 0 ? rows.unshift(r) : rows[i] = r; draw(); }
-function watch() { clearTimeout(timer); if (rows.some(r => !done(r))) timer = setTimeout(tick, 5000); }
+let checking = false;
+function watch(ms = 5000) { clearTimeout(timer); if (rows.some(r => !done(r))) timer = setTimeout(tick, ms); }
+// 닫아 둔 앱을 다시 열면 기다리지 않고 바로 확인한다
+document.addEventListener('visibilitychange', () => { if (!document.hidden) watch(0); });
 async function tick() {
+  if (checking) return;
+  checking = true;
   for (const r of rows.filter(r => !done(r))) try {
     const n = await call('poll', r.id); put(n);
     if (n.status === '완료') { say('보고서가 다 됐습니다. 목록에서 눌러 보세요.'); toast('보고서가 다 됐습니다'); }
     if (n.status === '실패') { say(n.note); toast(n.note); }
   } catch (_) {}
-  watch();
+  checking = false; watch();
 }
 async function enter() {
   toast('불러오는 중입니다', true);
-  try { rows = await call('list'); save(code); $('login').hidden = true; $('ask').hidden = false; say(''); draw(); watch(); toast(''); }
+  try { rows = await call('list'); save(code); $('login').hidden = true; $('ask').hidden = false; say(''); draw(); watch(0); toast(''); }
   catch (err) { toast(''); $('login').hidden = false; $('ask').hidden = true; say(code ? err.message : ''); }
 }
 $('login').onsubmit = ev => { ev.preventDefault(); code = $('code').value.trim(); if (code) enter(); };
